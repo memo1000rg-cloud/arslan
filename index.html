@@ -30,6 +30,7 @@ td a{color:var(--ac);cursor:pointer}
 .mb{background:var(--cd);width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px;border:1px solid var(--ac)}
 #ts{position:fixed;bottom:20px;left:12px;right:12px;background:#12254a;border:1px solid var(--ac);padding:12px;border-radius:12px;z-index:10;text-align:center}
 .lg{max-width:380px;margin:12vh auto}
+.r2{display:grid;grid-template-columns:2fr 1fr;gap:6px}
 .cr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--ln)}.cr:last-child{border:0}.cr>div:first-child{flex:1;cursor:pointer}.cx{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.cx .b{padding:8px 20px;margin:0}
 </style></head><body>
 <div id=app></div><div id=md hidden></div><div id=ts hidden></div>
@@ -74,7 +75,7 @@ function wa(c,msg){const n=norm(c.whatsapp||c.phone);if(!n)return toast('رقم 
 function waStmt(){const c=S.c.find(x=>x.id===S.sel);let k=0;const ls=S.inv.filter(i=>i.customer_id===c.id).flatMap(i=>i.items.map(x=>`${++k}. ${x.n}${x.q>1?' ×'+x.q:''} — ${fmt(x.q*x.p)}`));
 wa(c,`🧾 كشف حساب الزبون\n\n👤 الاسم: ${c.name}\n📱 الرقم: ${loc(c.phone)}\n\n━━━━━━━━━━━━━━\n\n📦 المشتريات:\n\n${ls.join('\n')||'—'}\n\n━━━━━━━━━━━━━━\n\n💰 إجمالي المشتريات: ${fmt(c.purchases)}\n\n💵 مجموع التسديدات: ${fmt(c.paid)}\n\n🔴 المبلغ المتبقي: ${fmt(c.balance)}\n\n━━━━━━━━━━━━━━\n\nشكراً لثقتك وتعاملك ويانا ❤️`)}
 function waPurch(id){const i=S.inv.find(x=>x.id===id);if(!i)return toast('لا توجد فاتورة');const c=S.c.find(x=>x.id===i.customer_id);
-wa(c,`🧾 وصل شراء\n\n👤 الزبون: ${c.name}\n🔖 رقم الفاتورة: ${i.no}\n📅 التاريخ: ${fd(i.sale_date)}\n\n━━━━━━━━━━━━━━\n\n📦 المنتجات:\n\n${i.items.map((x,k)=>`${k+1}. ${x.n} ×${x.q} — ${fmt(x.q*x.p)}`).join('\n')}\n\n━━━━━━━━━━━━━━\n\n💰 مجموع الفاتورة: ${fmt(i.total)}\n💵 المدفوع: ${fmt(i.paid)}\n🔴 المتبقي على الفاتورة: ${fmt(i.total-i.paid)}\n📊 إجمالي المتبقي على حسابك: ${fmt(c.balance)}\n\nشكراً لثقتك وتعاملك ويانا ❤️`)}
+wa(c,`🧾 وصل شراء\n\n👤 الزبون: ${c.name}\n🔖 رقم الفاتورة: ${i.no}\n📅 التاريخ: ${fd(i.sale_date)}\n\n━━━━━━━━━━━━━━\n\n📦 المنتجات:\n\n${i.items.map((x,k)=>`${k+1}. ${x.n}${x.q>1?' ×'+x.q:''} — ${fmt(x.q*x.p)}`).join('\n')}\n\n━━━━━━━━━━━━━━\n\n💰 مجموع الفاتورة: ${fmt(i.total)}\n💵 المدفوع: ${fmt(i.paid)}\n🔴 المتبقي على الفاتورة: ${fmt(i.total-i.paid)}\n📊 إجمالي المتبقي على حسابك: ${fmt(c.balance)}\n\nشكراً لثقتك وتعاملك ويانا ❤️`)}
 function waPay(id){const e=S.led.find(l=>l.id===id);if(!e)return toast('لا يوجد تسديد');const c=S.c.find(x=>x.id===e.customer_id),rem=sum(S.led.filter(l=>l.customer_id===c.id&&l.id<=id),l=>l.debit-l.credit);
 wa(c,`🧾 وصل تسديد\n\n👤 الزبون: ${c.name}\n\n💵 المبلغ المستلم: ${fmt(e.credit)}\n\n📅 تاريخ التسديد: ${fd(e.entry_date)}\n\n📌 الدين السابق: ${fmt(rem+Number(e.credit))}\n\n✅ المبلغ المتبقي: ${fmt(rem)}\n\nشكراً لتعاملك ويانا ❤️`)}
 function waLastPay(){const rev=new Set(S.led.filter(l=>l.reverses).map(l=>l.reverses)),p=S.led.filter(l=>l.customer_id===S.sel&&l.kind==='payment'&&!rev.has(l.id)).pop();p?waPay(p.id):toast('لا يوجد تسديد')}
@@ -106,30 +107,36 @@ if(error&&error.code==='23505')({data,error}=await sb.from('customers').select('
 if(error)throw error;return data.id}
 function debtForm(cid){K=crypto.randomUUID();const c=S.c.find(x=>x.id===cid)||{};modal(`<h3>فاتورة جديدة</h3>
 <input id=fp placeholder="رقم الصفحة" inputmode=numeric value="${esc(c.page_no)}"><input id=fn placeholder="اسم الزبون" value="${esc(c.name)}"><input id=fh inputmode=tel placeholder="رقم الهاتف 07XXXXXXXXX" value="${esc(loc(c.phone))}">
-<input id=fi placeholder="اسم المنتج"><input id=fx inputmode=numeric placeholder="سعر المنتج" oninput=tot()><input id=fa inputmode=numeric placeholder="الدفعة الأولى" oninput=tot()>
-<div class=big id=tt></div><label>التاريخ</label><input id=dd type=date value="${today()}"><button class=b id=ds onclick=saveDebt()>حفظ الفاتورة</button>`);tot()}
-function tot(){$('#tt').textContent='الباقي: '+fmt(num($('#fx').value)-num($('#fa').value))}
-async function saveDebt(){const name=$('#fn').value.trim(),phone=norm($('#fh').value),item=$('#fi').value.trim(),price=num($('#fx').value),paid=num($('#fa').value);
-if(!name)return toast('اكتب اسم الزبون');if(!phone)return toast('رقم الهاتف غير صحيح (07XXXXXXXXX)');if(!item||price<=0)return toast('اكتب المنتج وسعره');if(paid>price)return toast('الدفعة الأولى أكبر من السعر');$('#ds').disabled=true;
-try{const id=await custId(name,phone,$('#fp').value.trim()),r=await rpc('add_sale',{p_customer:id,p_items:[{n:item,q:1,p:price}],p_paid:paid,p_date:$('#dd').value,p_idem:K});if(!r)return closeM();
-await load();modal(`<h3>✅ تم حفظ الفاتورة</h3><div class=big>الباقي: ${fmt(price-paid)}</div><button class="b wa" onclick="waPurch('${r.id}')">إرسال الوصل واتساب</button>`)}catch(e){fail(e);$('#ds').disabled=false}}
+<div id=its></div><button class="b g" style="width:100%" onclick=addRow()>+ منتج آخر</button>
+<input id=fa inputmode=numeric placeholder="الدفعة الأولى" oninput=tot()><div class=big id=tt></div><label>التاريخ</label><input id=dd type=date value="${today()}"><button class=b id=ds onclick=saveDebt()>حفظ الفاتورة</button>`);addRow();tot()}
+const addRow=()=>$('#its').insertAdjacentHTML('beforeend','<div class=r2><input class=n placeholder="المنتج"><input class=p inputmode=numeric placeholder="السعر" oninput=tot()></div>');
+function tot(){const t=sum([...document.querySelectorAll('#its .r2')],r=>num(r.querySelector('.p').value));$('#tt').innerHTML=`المجموع: ${fmt(t)}<br>الباقي: ${fmt(t-num($('#fa').value))}`}
+async function saveDebt(){const name=$('#fn').value.trim(),phone=norm($('#fh').value),paid=num($('#fa').value),
+items=[...document.querySelectorAll('#its .r2')].map(r=>({n:r.querySelector('.n').value.trim(),q:1,p:num(r.querySelector('.p').value)})).filter(i=>i.n||i.p);
+if(!name)return toast('اكتب اسم الزبون');if(!phone)return toast('رقم الهاتف غير صحيح (07XXXXXXXXX)');if(!items.length||items.some(i=>!i.n||i.p<=0))return toast('اكتب اسم كل منتج وسعره');
+const total=sum(items,i=>i.p);if(paid>total)return toast('الدفعة الأولى أكبر من المجموع');$('#ds').disabled=true;
+try{const id=await custId(name,phone,$('#fp').value.trim()),r=await rpc('add_sale',{p_customer:id,p_items:items,p_paid:paid,p_date:$('#dd').value,p_idem:K});if(!r)return closeM();
+await load();modal(`<h3>✅ تم حفظ الفاتورة</h3><div class=big>الباقي: ${fmt(total-paid)}</div><button class="b wa" onclick="waPurch('${r.id}')">إرسال الوصل واتساب</button>`)}catch(e){fail(e);$('#ds').disabled=false}}
 
 function pay(){return `<button class=b onclick=payForm()>+ تسجيل تسديد</button><div class=cd>${S.led.filter(l=>l.kind!=='sale').reverse().slice(0,60).map(row).join('')||'<small>لا توجد تسديدات</small>'}</div>`}
-function payForm(cid){K=crypto.randomUUID();const c=S.c.find(x=>x.id===cid);if(!c)return;modal(`<h3>تسديد — ${esc(c.name)}</h3><div class="big rd">المتبقي: ${fmt(c.balance)}</div><small>آخر تسديد: ${S.lp[cid]?fd(S.lp[cid]):'لا يوجد'}</small><input id=pa inputmode=numeric placeholder="المبلغ المدفوع"><label>تاريخ التسديد</label><input id=pd type=date value="${today()}"><button class=b id=ps onclick="savePay('${cid}')">حفظ التسديد</button>`)}
-async function savePay(cid){const amt=num($('#pa').value);if(amt<=0)return toast('اكتب المبلغ');$('#ps').disabled=true;
-try{const r=await rpc('add_payment',{p_customer:cid,p_amount:amt,p_date:$('#pd').value,p_note:'',p_idem:K});if(!r)return closeM();
-await load();modal(`<h3>✅ تم التسديد</h3><div class=big>المتبقي: ${fmt(r.balance)}</div><button class="b wa" onclick="waPay(${r.id})">إرسال وصل التسديد واتساب</button>`)}catch(e){fail(e);$('#ps').disabled=false}}
+function payForm(cid,inv,k){K=crypto.randomUUID();const c=S.c.find(x=>x.id===cid);if(!c)return;const L=lines(cid).filter(l=>l.r>0);if(!L.length)return toast('لا توجد منتجات عليها دين');const sel=inv?inv+'|'+k:'';
+modal(`<h3>تسديد — ${esc(c.name)}</h3><div class="big rd">المتبقي الكلي: ${fmt(c.balance)}</div><small>آخر تسديد: ${S.lp[cid]?fd(S.lp[cid]):'لا يوجد'}</small>
+<label>اختر المنتج</label><select id=pi>${L.map(l=>{const v=l.i.id+'|'+l.k;return `<option value="${v}" ${v===sel?'selected':''}>${esc(l.n)} — باقي ${fmt(l.r)}</option>`}).join('')}</select>
+<input id=pa inputmode=numeric placeholder="المبلغ المدفوع"><label>تاريخ التسديد</label><input id=pd type=date value="${today()}"><button class=b id=ps onclick="savePay('${cid}')">حفظ التسديد</button>`)}
+async function savePay(cid){const amt=num($('#pa').value),[inv,k]=$('#pi').value.split('|');if(amt<=0)return toast('اكتب المبلغ');$('#ps').disabled=true;
+try{const r=await rpc('add_payment',{p_customer:cid,p_invoice:inv,p_item:Number(k),p_amount:amt,p_date:$('#pd').value,p_note:'',p_idem:K});if(!r)return closeM();
+await load();modal(`<h3>✅ تم التسديد</h3><div class=big>المتبقي الكلي: ${fmt(r.balance)}</div><button class="b wa" onclick="waPay(${r.id})">إرسال وصل التسديد واتساب</button>`)}catch(e){fail(e);$('#ps').disabled=false}}
 async function revPay(id){const r=prompt('سبب عكس التسديد؟');if(r===null||!confirm('تأكيد عكس هذا التسديد؟ المبلغ يرجع دين على الزبون.'))return;try{await rpc('reverse_payment',{p_entry:id,p_reason:r,p_idem:crypto.randomUUID()});load()}catch(e){fail(e)}}
 
+const lines=cid=>{const rv=new Set(S.led.filter(l=>l.reverses).map(l=>l.reverses)),R=[];
+S.inv.filter(i=>i.customer_id===cid).forEach(i=>i.items.forEach((x,k)=>{const t=x.q*x.p,pd=Number(x.a||0)+sum(S.led.filter(l=>l.invoice_id===i.id&&l.item_idx===k&&l.kind==='payment'&&!rv.has(l.id)),l=>l.credit);R.push({i,k,n:x.n,t,r:t-pd})}));
+return R.sort((a,b)=>a.i.sale_date<b.i.sale_date?1:a.i.sale_date>b.i.sale_date?-1:(b.i.no-a.i.no||a.k-b.k))};
 function stmt(){const c=S.c.find(x=>x.id===S.sel),back=`<button class="b g" onclick="S.tab='home';render()">← رجوع</button>`;if(!c)return back;
-const I=S.inv.filter(i=>i.customer_id===c.id).sort((a,b)=>a.sale_date<b.sale_date?-1:a.sale_date>b.sale_date?1:a.no-b.no),rev=new Set(S.led.filter(l=>l.reverses).map(l=>l.reverses));
-let ex=Math.max(0,Number(c.paid)-sum(I,i=>i.paid));
-const P=I.map(i=>{let r=i.total-i.paid;const a=Math.min(ex,r);ex-=a;return{i,r:r-a}}).reverse(),
-pays=S.led.filter(l=>l.customer_id===c.id&&l.kind!=='sale').sort((a,b)=>a.entry_date<b.entry_date?1:a.entry_date>b.entry_date?-1:b.id-a.id);
+const rev=new Set(S.led.filter(l=>l.reverses).map(l=>l.reverses)),pays=S.led.filter(l=>l.customer_id===c.id&&l.kind!=='sale').sort((a,b)=>a.entry_date<b.entry_date?1:a.entry_date>b.entry_date?-1:b.id-a.id);
 return back+`<div class=cd><h3>${esc(c.name)}</h3><small>${c.page_no?'ص '+esc(c.page_no)+' · ':''}${esc(loc(c.phone))}</small><small>آخر تسديد: ${S.lp[c.id]?fd(S.lp[c.id]):'—'}</small><div class="big ${c.balance>0?'rd':'gn'}">المتبقي: ${fmt(c.balance)}</div>
 <div class=bt>${c.balance>0?`<button class=b onclick="payForm('${c.id}')">تسديد</button>`:''}<button class=b onclick="debtForm('${c.id}')">+ فاتورة</button><button class="b wa" onclick=waStmt()>كشف الحساب واتساب</button>${c.balance>0?'<button class="b wa" onclick=waRem()>تذكير بالدين</button>':''}</div></div>
-<div class=cd><h3>المنتجات</h3>${P.map(({i,r})=>`<div class=ro style="cursor:default"><span>${esc(i.items.map(x=>x.n).join('، '))}<small>${fd(i.sale_date)} · السعر ${fmt(i.total)}</small></span><b class="${r>0?'rd':'gn'}">${r>0?'باقي '+fmt(r):'مسدّد ✅'}</b></div>`).join('')||'<small>لا توجد منتجات</small>'}</div>
-<div class=cd><h3>التسديدات</h3>${pays.map(l=>`<div class=ro style="cursor:default"><span>${fd(l.entry_date)}<small>${esc(l.descr)}${l.kind==='payment'&&!rev.has(l.id)?` <a onclick="revPay(${l.id})" style="color:var(--ac)">↩ عكس</a>`:''}</small></span><b class="${l.kind==='payment'?'gn':'rd'}">${l.kind==='payment'?'':'-'}${fmt(l.kind==='payment'?l.credit:l.debit)}</b></div>`).join('')||'<small>لا توجد تسديدات</small>'}</div>
+<div class=cd><h3>المنتجات</h3>${lines(c.id).map(l=>`<div class=cr><div style="cursor:default"><b>${esc(l.n)}</b><small>${fd(l.i.sale_date)} · السعر ${fmt(l.t)}</small></div><div class=cx><b class="${l.r>0?'rd':'gn'}">${l.r>0?'باقي '+fmt(l.r):'مسدّد ✅'}</b>${l.r>0?`<button class=b onclick="payForm('${c.id}','${l.i.id}',${l.k})">تسديد</button>`:''}</div></div>`).join('')||'<small>لا توجد منتجات</small>'}</div>
+<div class=cd><h3>التسديدات</h3>${pays.map(l=>`<div class=ro style="cursor:default"><span>${fd(l.entry_date)}<small>${esc(l.descr)}${l.kind==='payment'&&l.item_idx!=null&&!rev.has(l.id)?` <a onclick="revPay(${l.id})" style="color:var(--ac)">↩ عكس</a>`:''}</small></span><b class="${l.kind==='payment'?'gn':'rd'}">${l.kind==='payment'?'':'-'}${fmt(l.kind==='payment'?l.credit:l.debit)}</b></div>`).join('')||'<small>لا توجد تسديدات</small>'}</div>
 <div class=bt><button class="b g" onclick="custForm('${c.id}')">تعديل بيانات الزبون</button><button class="b r" onclick="delCust('${c.id}')">حذف الزبون</button></div>`}
 function rep(){const f=S.rf||today().slice(0,8)+'01',t=S.rt||today(),g={};
 S.led.filter(l=>l.entry_date>=f&&l.entry_date<=t).forEach(l=>{const k=S.grp==='month'?l.entry_date.slice(0,7):l.entry_date,x=g[k]||(g[k]={s:0,c:0});if(l.kind==='sale')x.s+=Number(l.debit);x.c+=col(l)});
