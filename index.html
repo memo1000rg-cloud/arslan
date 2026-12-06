@@ -84,15 +84,14 @@ wa(c,`🔔 تذكير بالمبلغ المتبقي\n\nالسيد/ة ${c.name}\n
 
 // ---- الصفحات ----
 const TABS=[['home','الرئيسية'],['more','المزيد']];
-const V={home,stmt,rep,set:setv,more};
-function render(){if(!$('#m'))return;$('#nv').innerHTML=TABS.map(([k,n])=>`<button class="${S.tab===k?'on':''}" onclick="S.tab='${k}';render()">${n}</button>`).join('');$('#m').innerHTML=V[S.tab]()}
+const V={home,stmt};
+function render(){if(!$('#m'))return;$('#m').innerHTML=V[S.tab]()}
 const go=id=>{S.sel=id;S.tab='stmt';render()},
 crow=c=>`<div class=cr><div onclick="go('${c.id}')"><b>${esc(c.name)}</b><small>${c.page_no?'ص '+esc(c.page_no)+' · ':''}${esc(loc(c.phone))}</small><small>آخر تسديد: ${S.lp[c.id]?fd(S.lp[c.id]):'—'}</small></div><div class=cx><b class="${c.balance>0?'rd':'gn'}">${fmt(c.balance)}</b>${c.balance>0?`<button class=b onclick="payForm('${c.id}')">تسديد</button>`:'<small>مسدّد ✅</small>'}</div></div>`,
 row=l=>`<div class=ro><span>${esc(nm(l.customer_id))}<small>${fd(l.entry_date)} · ${esc(l.descr)}</small></span><b class="${l.credit>0?'gn':'rd'}">${fmt(l.credit>0?l.credit:l.debit)}</b></div>`,
 copts=(sel,onlyDebt)=>'<option value="">اختر الزبون</option>'+S.c.filter(c=>!onlyDebt||c.balance>0||c.id===sel).map(c=>`<option value="${c.id}" ${c.id===sel?'selected':''}>${esc(c.name)}</option>`).join(''),
 list=()=>{const q=digits(S.q).trim().toLowerCase();return S.c.filter(c=>!q||c.name.toLowerCase().includes(q)||loc(c.phone).includes(q)||c.phone.includes(q)||(c.page_no||'').includes(q)).slice(0,100).map(crow).join('')||'<small>اضغط «+ فاتورة جديدة» لإضافة أول زبون</small>'};
-function home(){const t=today();
-return `<div class=gr><div class=cd><small>إجمالي الديون المتبقية</small><div class="big rd">${fmt(sum(S.c,c=>Math.max(0,c.balance)))}</div></div><div class=cd><small>تسديدات اليوم</small><div class="big gn">${fmt(sum(S.led.filter(l=>l.entry_date===t),col))}</div></div></div>
+function home(){return `<div class=gr><div class=cd><small>إجمالي الديون المتبقية</small><div class="big rd">${fmt(sum(S.c,c=>Math.max(0,c.balance)))}</div></div></div>
 <button class=b style="width:100%;font-size:18px;padding:14px" onclick=debtForm()>+ فاتورة جديدة</button>
 <input placeholder="🔍 ابحث بالاسم أو الرقم أو الصفحة" value="${esc(S.q)}" oninput="S.q=this.value;$('#res').innerHTML=list()"><div id=res class=cd>${list()}</div>`}
 const stat=(a,b,c)=>`<div class=cd><small>${a}</small><div class="big ${c||''}">${b}</div></div>`;
@@ -122,15 +121,16 @@ try{const r=await rpc('add_payment',{p_customer:cid,p_amount:amt,p_date:$('#pd')
 await load();modal(`<h3>✅ تم التسديد</h3><div class=big>المتبقي: ${fmt(r.balance)}</div><button class="b wa" onclick="waPay(${r.id})">إرسال وصل التسديد واتساب</button>`)}catch(e){fail(e);$('#ps').disabled=false}}
 async function revPay(id){const r=prompt('سبب عكس التسديد؟');if(r===null||!confirm('تأكيد عكس هذا التسديد؟ المبلغ يرجع دين على الزبون.'))return;try{await rpc('reverse_payment',{p_entry:id,p_reason:r,p_idem:crypto.randomUUID()});load()}catch(e){fail(e)}}
 
-function stmt(){const c=S.c.find(x=>x.id===S.sel),head=`<button class="b g" onclick="S.tab='home';render()">← رجوع</button><select onchange="S.sel=this.value;render()">${copts(S.sel)}</select>`;if(!c)return head;
-const L=S.led.filter(l=>l.customer_id===c.id).sort((a,b)=>a.entry_date<b.entry_date?-1:a.entry_date>b.entry_date?1:a.id-b.id),rev=new Set(S.led.filter(l=>l.reverses).map(l=>l.reverses)),
-inR=l=>(!S.from||l.entry_date>=S.from)&&(!S.to||l.entry_date<=S.to);let bal=S.from?sum(L.filter(l=>l.entry_date<S.from),l=>l.debit-l.credit):0;
-const rows=(S.from?`<tr><td></td><td>رصيد سابق</td><td></td><td></td><td>${n0(bal)}</td></tr>`:'')+L.filter(inR).map(l=>{bal+=l.debit-l.credit;return `<tr><td>${fd(l.entry_date)}</td><td>${esc(l.descr)}${l.kind==='payment'&&!rev.has(l.id)?` <a onclick="revPay(${l.id})">↩ عكس</a>`:''}</td><td>${l.debit?n0(l.debit):''}</td><td>${l.credit?n0(l.credit):''}</td><td>${n0(bal)}</td></tr>`}).join('');
-return head+`<div class=cd><h3>${esc(c.name)}</h3><small>${esc(loc(c.phone))}</small><div class="big ${c.balance>0?'rd':'gn'}">${fmt(c.balance)}</div>
-<div class=bt><button class="b wa" onclick=waStmt()>كشف الحساب</button><button class="b wa" onclick=waLastInv()>وصل شراء</button><button class="b wa" onclick=waLastPay()>وصل تسديد</button><button class="b wa" onclick=waRem()>تذكير بالدين</button></div>
-<div class=bt><button class=b onclick="payForm('${c.id}')">+ تسديد</button><button class=b onclick="debtForm('${c.id}')">+ دين</button><button class="b g" onclick="custForm('${c.id}')">تعديل</button><button class="b r" onclick="delCust('${c.id}')">حذف</button></div></div>
-<div class=cd><div class=bt><input type=date value="${S.from}" onchange="S.from=this.value;render()"><input type=date value="${S.to}" onchange="S.to=this.value;render()"></div><div class=tw><table><tr><th>التاريخ</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr>${rows}</table></div></div>`}
-
+function stmt(){const c=S.c.find(x=>x.id===S.sel),back=`<button class="b g" onclick="S.tab='home';render()">← رجوع</button>`;if(!c)return back;
+const I=S.inv.filter(i=>i.customer_id===c.id).sort((a,b)=>a.sale_date<b.sale_date?-1:a.sale_date>b.sale_date?1:a.no-b.no),rev=new Set(S.led.filter(l=>l.reverses).map(l=>l.reverses));
+let ex=Math.max(0,Number(c.paid)-sum(I,i=>i.paid));
+const P=I.map(i=>{let r=i.total-i.paid;const a=Math.min(ex,r);ex-=a;return{i,r:r-a}}).reverse(),
+pays=S.led.filter(l=>l.customer_id===c.id&&l.kind!=='sale').sort((a,b)=>a.entry_date<b.entry_date?1:a.entry_date>b.entry_date?-1:b.id-a.id);
+return back+`<div class=cd><h3>${esc(c.name)}</h3><small>${c.page_no?'ص '+esc(c.page_no)+' · ':''}${esc(loc(c.phone))}</small><small>آخر تسديد: ${S.lp[c.id]?fd(S.lp[c.id]):'—'}</small><div class="big ${c.balance>0?'rd':'gn'}">المتبقي: ${fmt(c.balance)}</div>
+<div class=bt>${c.balance>0?`<button class=b onclick="payForm('${c.id}')">تسديد</button>`:''}<button class=b onclick="debtForm('${c.id}')">+ فاتورة</button><button class="b wa" onclick=waStmt()>كشف الحساب واتساب</button>${c.balance>0?'<button class="b wa" onclick=waRem()>تذكير بالدين</button>':''}</div></div>
+<div class=cd><h3>المنتجات</h3>${P.map(({i,r})=>`<div class=ro style="cursor:default"><span>${esc(i.items.map(x=>x.n).join('، '))}<small>${fd(i.sale_date)} · السعر ${fmt(i.total)}</small></span><b class="${r>0?'rd':'gn'}">${r>0?'باقي '+fmt(r):'مسدّد ✅'}</b></div>`).join('')||'<small>لا توجد منتجات</small>'}</div>
+<div class=cd><h3>التسديدات</h3>${pays.map(l=>`<div class=ro style="cursor:default"><span>${fd(l.entry_date)}<small>${esc(l.descr)}${l.kind==='payment'&&!rev.has(l.id)?` <a onclick="revPay(${l.id})" style="color:var(--ac)">↩ عكس</a>`:''}</small></span><b class="${l.kind==='payment'?'gn':'rd'}">${l.kind==='payment'?'':'-'}${fmt(l.kind==='payment'?l.credit:l.debit)}</b></div>`).join('')||'<small>لا توجد تسديدات</small>'}</div>
+<div class=bt><button class="b g" onclick="custForm('${c.id}')">تعديل بيانات الزبون</button><button class="b r" onclick="delCust('${c.id}')">حذف الزبون</button></div>`}
 function rep(){const f=S.rf||today().slice(0,8)+'01',t=S.rt||today(),g={};
 S.led.filter(l=>l.entry_date>=f&&l.entry_date<=t).forEach(l=>{const k=S.grp==='month'?l.entry_date.slice(0,7):l.entry_date,x=g[k]||(g[k]={s:0,c:0});if(l.kind==='sale')x.s+=Number(l.debit);x.c+=col(l)});
 const ks=Object.keys(g).sort().reverse(),d=S.c.filter(c=>c.balance>0).sort((a,b)=>b.balance-a.balance);
@@ -145,8 +145,11 @@ const csv=()=>dl('ledger-'+today()+'.csv','\ufeff'+['التاريخ,الزبون
 bak=()=>dl('backup-'+today()+'.json',JSON.stringify({customers:S.c,invoices:S.inv,ledger:S.led}),'application/json'),
 out=async()=>{await sb.auth.signOut();location.reload()};
 
+function menu(){modal(`<h3>الإعدادات</h3><button class="b g" style="width:100%" onclick=test()>فحص الاتصال بقاعدة البيانات</button><button class="b g" style="width:100%" onclick=bak()>نسخة احتياطية (JSON)</button><button class="b g" style="width:100%" onclick=csv()>تصدير CSV</button><button class="b r" style="width:100%" onclick=wipe()>تصفير الحسابات</button><button class="b g" style="width:100%" onclick=out()>تسجيل الخروج</button>`)}
+async function wipe(){if(!confirm('⚠️ سيتم حذف كل الزبائن والديون والتسديدات نهائياً. ستنزل نسخة احتياطية أولاً. هل أنت متأكد؟'))return;bak();if(prompt('للتأكيد اكتب كلمة: تصفير')!=='تصفير')return toast('تم الإلغاء');
+const{error}=await sb.rpc('reset_all',{p_confirm:'تصفير'});if(error)return fail(error);localStorage.q='[]';closeM();S.sel='';S.tab='home';await load();toast('تم تصفير كل الحسابات')}
 // ---- تشغيل ----
-function start(){$('#app').innerHTML='<header><h1>دفتر الديون</h1><span id=sy></span></header><nav id=nv></nav><main id=m></main>';render();load();flush();sb.auth.getUser().then(r=>S.email=r.data.user?.email||'');
+function start(){$('#app').innerHTML='<header><h1>دفتر الديون</h1><span id=sy></span><button class="b g" style="margin:0;padding:6px 12px" onclick=menu()>⚙️</button></header><main id=m></main>';render();load();flush();sb.auth.getUser().then(r=>S.email=r.data.user?.email||'');
 if(started)return;started=1;
 sb.channel('live').on('postgres_changes',{event:'*',schema:'public'},()=>{clearTimeout(start.t);start.t=setTimeout(load,300)}).subscribe(s=>{if(s==='SUBSCRIBED')setSync('ok')});
 addEventListener('online',flush);addEventListener('offline',()=>setSync('off'));
