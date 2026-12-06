@@ -82,19 +82,20 @@ function waRem(){const c=S.c.find(x=>x.id===S.sel);if(c.balance<=0)return toast(
 wa(c,`🔔 تذكير بالمبلغ المتبقي\n\nالسيد/ة ${c.name}\n\nنودّ تذكيركم بوجود مبلغ متبقٍ على حسابكم:\n\n🔴 المبلغ المتبقي: ${fmt(c.balance)}\n\nنرجو التفضل بالتسديد في أقرب وقت.\nشكراً لتعاملكم ويانا ❤️`)}
 
 // ---- الصفحات ----
-const TABS=[['home','الرئيسية'],['cust','الزبائن'],['debt','الديون'],['pay','التسديدات'],['stmt','كشف الحساب'],['rep','التقارير'],['set','الإعدادات']];
-const V={home,cust,debt,pay,stmt,rep,set:setv};
+const TABS=[['home','الرئيسية'],['cust','الزبائن'],['more','المزيد']];
+const V={home,cust,debt,pay,stmt,rep,set:setv,more};
 function render(){if(!$('#m'))return;$('#nv').innerHTML=TABS.map(([k,n])=>`<button class="${S.tab===k?'on':''}" onclick="S.tab='${k}';render()">${n}</button>`).join('');$('#m').innerHTML=V[S.tab]()}
 const go=id=>{S.sel=id;S.tab='stmt';render()},
 crow=c=>`<div class=ro onclick="go('${c.id}')"><span>${esc(c.name)}<small>${esc(loc(c.phone))}</small></span><b class="${c.balance>0?'rd':'gn'}">${fmt(c.balance)}</b></div>`,
 row=l=>`<div class=ro><span>${esc(nm(l.customer_id))}<small>${fd(l.entry_date)} · ${esc(l.descr)}</small></span><b class="${l.credit>0?'gn':'rd'}">${fmt(l.credit>0?l.credit:l.debit)}</b></div>`,
 copts=(sel,onlyDebt)=>'<option value="">اختر الزبون</option>'+S.c.filter(c=>!onlyDebt||c.balance>0||c.id===sel).map(c=>`<option value="${c.id}" ${c.id===sel?'selected':''}>${esc(c.name)}</option>`).join(''),
 list=()=>{const q=digits(S.q).trim().toLowerCase();return S.c.filter(c=>!q||c.name.toLowerCase().includes(q)||loc(c.phone).includes(q)||c.phone.includes(q)).slice(0,30).map(crow).join('')||'<small>لا يوجد زبائن</small>'};
-function home(){const L=S.led,t=today(),
-st=[['إجمالي الديون المتبقية',sum(S.c,c=>Math.max(0,c.balance)),'rd'],['إجمالي المبالغ المحصّلة',sum(L,col),'gn'],['إجمالي المبيعات بالآجل',sum(L.filter(l=>l.kind==='sale'),l=>l.debit),''],['تسديدات اليوم',sum(L.filter(l=>l.entry_date===t),col),'gn']];
-return `<div class=gr>${st.map(x=>`<div class=cd><small>${x[0]}</small><div class="big ${x[2]}">${fmt(x[1])}</div></div>`).join('')}<div class=cd><small>زبائن عليهم دين</small><div class=big>${S.c.filter(c=>c.balance>0).length}</div></div><div class=cd><small>زبائن مسددون بالكامل</small><div class=big>${S.c.filter(c=>c.balance<=0&&c.purchases>0).length}</div></div></div>
-<input placeholder="🔍 بحث عن زبون بالاسم أو الرقم" value="${esc(S.q)}" oninput="S.q=this.value;$('#res').innerHTML=list()"><div id=res class=cd>${list()}</div>
-<h3>آخر العمليات</h3><div class=cd>${[...L].reverse().slice(0,8).map(row).join('')||'<small>لا توجد عمليات بعد</small>'}</div>`}
+function home(){const t=today();
+return `<div class=gr><div class=cd><small>إجمالي الديون المتبقية</small><div class="big rd">${fmt(sum(S.c,c=>Math.max(0,c.balance)))}</div></div><div class=cd><small>تسديدات اليوم</small><div class="big gn">${fmt(sum(S.led.filter(l=>l.entry_date===t),col))}</div></div></div>
+<div class=bt><button class=b onclick=debtForm()>+ دين</button><button class=b onclick=payForm()>+ تسديد</button><button class="b g" onclick=custForm()>+ زبون</button></div>
+<input placeholder="🔍 ابحث عن زبون" value="${esc(S.q)}" oninput="S.q=this.value;$('#res').innerHTML=list()"><div id=res class=cd>${list()}</div>`}
+const stat=(a,b,c)=>`<div class=cd><small>${a}</small><div class="big ${c||''}">${b}</div></div>`;
+function more(){const L=S.led;return `<div class=gr>${stat('إجمالي المحصّل',fmt(sum(L,col)),'gn')}${stat('إجمالي المبيعات بالآجل',fmt(sum(L.filter(l=>l.kind==='sale'),l=>l.debit)))}${stat('زبائن عليهم دين',S.c.filter(c=>c.balance>0).length)}${stat('زبائن مسددون',S.c.filter(c=>c.balance<=0&&c.purchases>0).length)}</div><h3>التقارير</h3>${rep()}<h3>الإعدادات</h3>${setv()}`}
 function cust(){return `<button class=b onclick=custForm()>+ زبون جديد</button><div class=cd>${S.c.map(crow).join('')||'<small>أضف أول زبون</small>'}</div>`}
 function custForm(id){const c=S.c.find(x=>x.id===id)||{};modal(`<h3>${id?'تعديل زبون':'زبون جديد'}</h3><input id=cn placeholder="الاسم الكامل" value="${esc(c.name)}"><input id=cp inputmode=tel placeholder="رقم الموبايل 07XXXXXXXXX" value="${esc(loc(c.phone))}"><input id=cw inputmode=tel placeholder="رقم الواتساب (اختياري)" value="${esc(loc(c.whatsapp))}"><input id=ca placeholder="العنوان (اختياري)" value="${esc(c.address)}"><textarea id=cx placeholder="ملاحظات">${esc(c.notes)}</textarea><button class=b onclick="saveCust('${id||''}')">حفظ</button>`)}
 async function saveCust(id){const name=$('#cn').value.trim(),phone=norm($('#cp').value),w=$('#cw').value.trim();
@@ -121,7 +122,7 @@ try{const r=await rpc('add_payment',{p_customer:cid,p_amount:amt,p_date:$('#pd')
 await load();modal(`<h3>✅ تم حفظ التسديد</h3><p>${fmt(amt)} — المتبقي ${fmt(r.balance)}</p><button class="b wa" onclick="waPay(${r.id})">إرسال وصل التسديد واتساب</button>`)}catch(e){fail(e);$('#ps').disabled=false}}
 async function revPay(id){const r=prompt('سبب عكس التسديد؟');if(r===null||!confirm('تأكيد عكس هذا التسديد؟ المبلغ يرجع دين على الزبون.'))return;try{await rpc('reverse_payment',{p_entry:id,p_reason:r,p_idem:crypto.randomUUID()});load()}catch(e){fail(e)}}
 
-function stmt(){const c=S.c.find(x=>x.id===S.sel),head=`<select onchange="S.sel=this.value;render()">${copts(S.sel)}</select>`;if(!c)return head;
+function stmt(){const c=S.c.find(x=>x.id===S.sel),head=`<button class="b g" onclick="S.tab='cust';render()">← رجوع</button><select onchange="S.sel=this.value;render()">${copts(S.sel)}</select>`;if(!c)return head;
 const L=S.led.filter(l=>l.customer_id===c.id).sort((a,b)=>a.entry_date<b.entry_date?-1:a.entry_date>b.entry_date?1:a.id-b.id),rev=new Set(S.led.filter(l=>l.reverses).map(l=>l.reverses)),
 inR=l=>(!S.from||l.entry_date>=S.from)&&(!S.to||l.entry_date<=S.to);let bal=S.from?sum(L.filter(l=>l.entry_date<S.from),l=>l.debit-l.credit):0;
 const rows=(S.from?`<tr><td></td><td>رصيد سابق</td><td></td><td></td><td>${n0(bal)}</td></tr>`:'')+L.filter(inR).map(l=>{bal+=l.debit-l.credit;return `<tr><td>${fd(l.entry_date)}</td><td>${esc(l.descr)}${l.kind==='payment'&&!rev.has(l.id)?` <a onclick="revPay(${l.id})">↩ عكس</a>`:''}</td><td>${l.debit?n0(l.debit):''}</td><td>${l.credit?n0(l.credit):''}</td><td>${n0(bal)}</td></tr>`}).join('');
