@@ -1,0 +1,159 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050b1a"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<title>دفتر الديون</title>
+<style>
+:root{--bg:#050b1a;--cd:#0c1730;--ln:#1a2b52;--tx:#e8f0ff;--mu:#8aa0c8;--ac:#00b4ff;--rd:#ff4d6a;--gn:#2ee59d;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px Tahoma,'Segoe UI',sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:calc(12px + env(safe-area-inset-top)) 16px 8px}
+h1,h3{margin:0 0 8px}h1{color:var(--ac);font-size:22px;text-shadow:0 0 14px #00b4ff99}
+#sy{font-size:13px;padding:4px 10px;border-radius:99px;border:1px solid var(--ln)}
+#sy.ok{color:var(--gn)}#sy.off{color:var(--rd)}#sy.busy{color:#ffd24d}
+nav{display:flex;gap:6px;overflow-x:auto;padding:4px 12px 8px;position:sticky;top:0;background:var(--bg);z-index:5}
+nav button{flex:none;background:var(--cd);color:var(--mu);border:1px solid var(--ln);border-radius:10px;padding:9px 14px;font:inherit}
+nav .on{color:#fff;border-color:var(--ac);box-shadow:0 0 10px #00b4ff66}
+main{max-width:980px;margin:auto;padding:8px 12px 80px}
+.cd{background:var(--cd);border:1px solid var(--ln);border-radius:14px;padding:12px;margin:10px 0}
+.gr{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.gr .cd{margin:0}
+small,label{display:block;color:var(--mu);font-size:13px}
+.big{font-size:22px;font-weight:700;margin-top:4px}.rd{color:var(--rd)}.gn{color:var(--gn)}
+.ro{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--ln);cursor:pointer}.ro:last-child{border:0}
+input,select,textarea{width:100%;background:#071022;color:var(--tx);border:1px solid var(--ln);border-radius:10px;padding:11px;margin:5px 0;font:inherit}
+.b{background:var(--ac);color:#001425;border:0;border-radius:10px;padding:11px 16px;font:inherit;font-weight:700;margin:4px 0}
+.b.g{background:transparent;color:var(--ac);border:1px solid var(--ac)}.b.r{background:var(--rd);color:#fff}.b.wa{background:#25d366}.b:disabled{opacity:.5}
+.bt{display:flex;gap:6px;flex-wrap:wrap}.bt>*{flex:1 1 120px}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px 6px;border-bottom:1px solid var(--ln);text-align:right;white-space:nowrap}th{color:var(--mu)}
+td a{color:var(--ac);cursor:pointer}
+.r3{display:grid;grid-template-columns:3fr 1fr 2fr;gap:6px}
+#md{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-end;justify-content:center;z-index:9}#md[hidden],#ts[hidden]{display:none}
+.mb{background:var(--cd);width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px;border:1px solid var(--ac)}
+#ts{position:fixed;bottom:20px;left:12px;right:12px;background:#12254a;border:1px solid var(--ac);padding:12px;border-radius:12px;z-index:10;text-align:center}
+.lg{max-width:380px;margin:12vh auto}
+</style></head><body>
+<div id=app></div><div id=md hidden></div><div id=ts hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.1"></script>
+<script>window.supabase||document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.1/dist/umd/supabase.js"><\/script>')</script>
+<script>
+const CFG={url:'https://rwkngjwlidqnwsadavqk.supabase.co',key:'sb_publishable_JsYogdZ-GplvgPZJIezAug_wbhncWWV'}; // ← الصق هنا Project URL و Publishable key (يبدأ بـ sb_publishable، مو الـ secret)
+let url=CFG.url||localStorage.sbu,key=CFG.key||localStorage.sbk,sb,K,started;
+const S={c:[],inv:[],led:[],tab:'home',q:'',sel:'',from:'',to:'',rf:'',rt:'',grp:'day',email:''};
+const $=s=>document.querySelector(s),
+esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),
+digits=s=>String(s??'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)),
+num=s=>Number(digits(s).replace(/[^\d.]/g,''))||0,
+n0=n=>Number(n||0).toLocaleString('en-US'),
+fmt=n=>n0(n)+' د.ع',
+today=()=>new Date().toLocaleDateString('en-CA'),
+fd=d=>d?d.split('-').reverse().join('/'):'',
+sum=(a,f)=>a.reduce((s,x)=>s+Number(f(x)||0),0),
+loc=p=>p?'0'+p.slice(3):'',
+norm=p=>{let n=digits(p).replace(/\D/g,'');if(n.startsWith('00'))n=n.slice(2);if(n[0]==='0')n='964'+n.slice(1);else if(n[0]==='7')n='964'+n;return /^964\d{9,10}$/.test(n)?n:''},
+toast=m=>{const t=$('#ts');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,4500)},
+fail=e=>toast('⚠️ '+(e.code==='23505'?'رقم الهاتف مسجل مسبقاً':e.code==='23503'?'لا يمكن الحذف: للزبون سجلات مالية':e.message||e)),
+nm=id=>S.c.find(c=>c.id===id)?.name||'—',
+col=l=>l.kind==='payment'?+l.credit:l.kind==='reversal'?-l.debit:0,
+getQ=()=>JSON.parse(localStorage.q||'[]'),
+modal=h=>{$('#md').innerHTML=`<div class=mb>${h}<button class="b g" style="width:100%" onclick=closeM()>إغلاق</button></div>`;$('#md').hidden=false},
+closeM=()=>$('#md').hidden=true,
+setSync=s=>{const e=$('#sy');if(!e)return;const q=getQ().length;e.className=s;e.textContent=(s==='ok'?'● متزامن':s==='busy'?'● جارٍ التحديث':'● لا يوجد اتصال')+(q?` · ${q} بالانتظار`:'')};
+
+// ---- البيانات والمزامنة ----
+async function all(t){let r=[],i=0;for(;;){const{data,error}=await sb.from(t).select('*').order('id').range(i,i+999);if(error)throw error;r=r.concat(data);if(data.length<1000)return r;i+=1000}}
+async function load(){setSync('busy');try{[S.c,S.inv,S.led]=await Promise.all([all('v_customers'),all('invoices'),all('ledger')]);S.c.sort((a,b)=>a.name.localeCompare(b.name,'ar'));S.inv.sort((a,b)=>a.no-b.no);setSync(navigator.onLine?'ok':'off');if(!document.activeElement?.matches('#m input,#m select'))render()}catch(e){setSync('off')}}
+// أي عملية مالية: إذا انقطع النت تنحفظ بالطابور وتنرسل لاحقاً بنفس مفتاح منع التكرار
+async function rpc(fn,a){
+  const net=m=>!navigator.onLine||/fetch|network|load failed/i.test(m||'');
+  try{const{data,error}=await sb.rpc(fn,a);if(error){if(net(error.message))throw{net:1};throw error}return data}
+  catch(e){if(e.net||net(e.message)){const q=getQ();q.push({fn,a});localStorage.q=JSON.stringify(q);setSync('off');toast('لا يوجد اتصال — العملية محفوظة وستُرسل تلقائياً عند عودة النت');return null}throw e}}
+async function flush(){let q=getQ();while(q.length&&navigator.onLine){const j=q[0],{error}=await sb.rpc(j.fn,j.a);if(error&&/fetch|network|load failed/i.test(error.message))break;if(error)toast('⚠️ فشلت عملية مؤجلة: '+error.message);q=getQ();q.shift();localStorage.q=JSON.stringify(q)}load()}
+
+// ---- واتساب ----
+function wa(c,msg){const n=norm(c.whatsapp||c.phone);if(!n)return toast('رقم الزبون غير صالح');window.open('https://wa.me/'+n+'?text='+encodeURIComponent(msg),'_blank')}
+function waStmt(){const c=S.c.find(x=>x.id===S.sel);let k=0;const ls=S.inv.filter(i=>i.customer_id===c.id).flatMap(i=>i.items.map(x=>`${++k}. ${x.n}${x.q>1?' ×'+x.q:''} — ${fmt(x.q*x.p)}`));
+wa(c,`🧾 كشف حساب الزبون\n\n👤 الاسم: ${c.name}\n📱 الرقم: ${loc(c.phone)}\n\n━━━━━━━━━━━━━━\n\n📦 المشتريات:\n\n${ls.join('\n')||'—'}\n\n━━━━━━━━━━━━━━\n\n💰 إجمالي المشتريات: ${fmt(c.purchases)}\n\n💵 مجموع التسديدات: ${fmt(c.paid)}\n\n🔴 المبلغ المتبقي: ${fmt(c.balance)}\n\n━━━━━━━━━━━━━━\n\nشكراً لثقتك وتعاملك ويانا ❤️`)}
+function waPurch(id){const i=S.inv.find(x=>x.id===id);if(!i)return toast('لا توجد فاتورة');const c=S.c.find(x=>x.id===i.customer_id);
+wa(c,`🧾 وصل شراء\n\n👤 الزبون: ${c.name}\n🔖 رقم الفاتورة: ${i.no}\n📅 التاريخ: ${fd(i.sale_date)}\n\n━━━━━━━━━━━━━━\n\n📦 المنتجات:\n\n${i.items.map((x,k)=>`${k+1}. ${x.n} ×${x.q} — ${fmt(x.q*x.p)}`).join('\n')}\n\n━━━━━━━━━━━━━━\n\n💰 مجموع الفاتورة: ${fmt(i.total)}\n💵 المدفوع: ${fmt(i.paid)}\n🔴 المتبقي على الفاتورة: ${fmt(i.total-i.paid)}\n📊 إجمالي المتبقي على حسابك: ${fmt(c.balance)}\n\nشكراً لثقتك وتعاملك ويانا ❤️`)}
+function waPay(id){const e=S.led.find(l=>l.id===id);if(!e)return toast('لا يوجد تسديد');const c=S.c.find(x=>x.id===e.customer_id),rem=sum(S.led.filter(l=>l.customer_id===c.id&&l.id<=id),l=>l.debit-l.credit);
+wa(c,`🧾 وصل تسديد\n\n👤 الزبون: ${c.name}\n\n💵 المبلغ المستلم: ${fmt(e.credit)}\n\n📅 تاريخ التسديد: ${fd(e.entry_date)}\n\n📌 الدين السابق: ${fmt(rem+Number(e.credit))}\n\n✅ المبلغ المتبقي: ${fmt(rem)}\n\nشكراً لتعاملك ويانا ❤️`)}
+function waLastPay(){const rev=new Set(S.led.filter(l=>l.reverses).map(l=>l.reverses)),p=S.led.filter(l=>l.customer_id===S.sel&&l.kind==='payment'&&!rev.has(l.id)).pop();p?waPay(p.id):toast('لا يوجد تسديد')}
+function waLastInv(){const i=S.inv.filter(x=>x.customer_id===S.sel).pop();i?waPurch(i.id):toast('لا توجد فاتورة')}
+function waRem(){const c=S.c.find(x=>x.id===S.sel);if(c.balance<=0)return toast('لا يوجد دين على هذا الزبون');
+wa(c,`🔔 تذكير بالمبلغ المتبقي\n\nالسيد/ة ${c.name}\n\nنودّ تذكيركم بوجود مبلغ متبقٍ على حسابكم:\n\n🔴 المبلغ المتبقي: ${fmt(c.balance)}\n\nنرجو التفضل بالتسديد في أقرب وقت.\nشكراً لتعاملكم ويانا ❤️`)}
+
+// ---- الصفحات ----
+const TABS=[['home','الرئيسية'],['cust','الزبائن'],['debt','الديون'],['pay','التسديدات'],['stmt','كشف الحساب'],['rep','التقارير'],['set','الإعدادات']];
+const V={home,cust,debt,pay,stmt,rep,set:setv};
+function render(){if(!$('#m'))return;$('#nv').innerHTML=TABS.map(([k,n])=>`<button class="${S.tab===k?'on':''}" onclick="S.tab='${k}';render()">${n}</button>`).join('');$('#m').innerHTML=V[S.tab]()}
+const go=id=>{S.sel=id;S.tab='stmt';render()},
+crow=c=>`<div class=ro onclick="go('${c.id}')"><span>${esc(c.name)}<small>${esc(loc(c.phone))}</small></span><b class="${c.balance>0?'rd':'gn'}">${fmt(c.balance)}</b></div>`,
+row=l=>`<div class=ro><span>${esc(nm(l.customer_id))}<small>${fd(l.entry_date)} · ${esc(l.descr)}</small></span><b class="${l.credit>0?'gn':'rd'}">${fmt(l.credit>0?l.credit:l.debit)}</b></div>`,
+copts=(sel,onlyDebt)=>'<option value="">اختر الزبون</option>'+S.c.filter(c=>!onlyDebt||c.balance>0||c.id===sel).map(c=>`<option value="${c.id}" ${c.id===sel?'selected':''}>${esc(c.name)}</option>`).join(''),
+list=()=>{const q=digits(S.q).trim().toLowerCase();return S.c.filter(c=>!q||c.name.toLowerCase().includes(q)||loc(c.phone).includes(q)||c.phone.includes(q)).slice(0,30).map(crow).join('')||'<small>لا يوجد زبائن</small>'};
+function home(){const L=S.led,t=today(),
+st=[['إجمالي الديون المتبقية',sum(S.c,c=>Math.max(0,c.balance)),'rd'],['إجمالي المبالغ المحصّلة',sum(L,col),'gn'],['إجمالي المبيعات بالآجل',sum(L.filter(l=>l.kind==='sale'),l=>l.debit),''],['تسديدات اليوم',sum(L.filter(l=>l.entry_date===t),col),'gn']];
+return `<div class=gr>${st.map(x=>`<div class=cd><small>${x[0]}</small><div class="big ${x[2]}">${fmt(x[1])}</div></div>`).join('')}<div class=cd><small>زبائن عليهم دين</small><div class=big>${S.c.filter(c=>c.balance>0).length}</div></div><div class=cd><small>زبائن مسددون بالكامل</small><div class=big>${S.c.filter(c=>c.balance<=0&&c.purchases>0).length}</div></div></div>
+<input placeholder="🔍 بحث عن زبون بالاسم أو الرقم" value="${esc(S.q)}" oninput="S.q=this.value;$('#res').innerHTML=list()"><div id=res class=cd>${list()}</div>
+<h3>آخر العمليات</h3><div class=cd>${[...L].reverse().slice(0,8).map(row).join('')||'<small>لا توجد عمليات بعد</small>'}</div>`}
+function cust(){return `<button class=b onclick=custForm()>+ زبون جديد</button><div class=cd>${S.c.map(crow).join('')||'<small>أضف أول زبون</small>'}</div>`}
+function custForm(id){const c=S.c.find(x=>x.id===id)||{};modal(`<h3>${id?'تعديل زبون':'زبون جديد'}</h3><input id=cn placeholder="الاسم الكامل" value="${esc(c.name)}"><input id=cp inputmode=tel placeholder="رقم الموبايل 07XXXXXXXXX" value="${esc(loc(c.phone))}"><input id=cw inputmode=tel placeholder="رقم الواتساب (اختياري)" value="${esc(loc(c.whatsapp))}"><input id=ca placeholder="العنوان (اختياري)" value="${esc(c.address)}"><textarea id=cx placeholder="ملاحظات">${esc(c.notes)}</textarea><button class=b onclick="saveCust('${id||''}')">حفظ</button>`)}
+async function saveCust(id){const name=$('#cn').value.trim(),phone=norm($('#cp').value),w=$('#cw').value.trim();
+if(!name)return toast('اكتب الاسم');if(!phone)return toast('رقم الموبايل غير صحيح');if(w&&!norm(w))return toast('رقم الواتساب غير صحيح');
+const r={name,phone,whatsapp:w?norm(w):null,address:$('#ca').value.trim()||null,notes:$('#cx').value.trim()||null};
+const{error}=id?await sb.from('customers').update(r).eq('id',id):await sb.from('customers').insert(r);if(error)return fail(error);closeM();load()}
+async function delCust(id){if(!confirm('حذف الزبون نهائياً؟ (غير ممكن إذا عنده سجلات مالية)'))return;const{error}=await sb.from('customers').delete().eq('id',id);if(error)return fail(error);S.sel='';load()}
+
+function debt(){return `<button class=b onclick=debtForm()>+ فاتورة دين جديدة</button><div class=cd>${[...S.inv].reverse().slice(0,100).map(i=>`<div class=ro onclick="waPurch('${i.id}')"><span>#${i.no} · ${esc(nm(i.customer_id))}<small>${fd(i.sale_date)} · مدفوع ${fmt(i.paid)} · اضغط لإرسال الوصل</small></span><b>${fmt(i.total)}</b></div>`).join('')||'<small>لا توجد فواتير</small>'}</div>`}
+const addRow=()=>$('#its').insertAdjacentHTML('beforeend','<div class=r3><input class=n placeholder="المنتج"><input class=q inputmode=numeric value=1 oninput=tot()><input class=p inputmode=numeric placeholder="السعر" oninput=tot()></div>');
+function tot(){const t=sum([...document.querySelectorAll('#its .r3')],r=>num(r.querySelector('.q').value)*num(r.querySelector('.p').value));$('#tt').innerHTML=`المجموع: ${fmt(t)}<br>المتبقي بعد الدفعة: ${fmt(t-num($('#dp').value))}`}
+function debtForm(cid){K=crypto.randomUUID();modal(`<h3>فاتورة دين جديدة</h3><select id=dc>${copts(cid)}</select><div id=its></div><button class="b g" onclick=addRow()>+ منتج</button><label>تاريخ الشراء</label><input id=dd type=date value="${today()}"><input id=dp inputmode=numeric placeholder="الدفعة الأولى (إن وجدت)" oninput=tot()><div class=big id=tt></div><button class=b id=ds onclick=saveDebt()>حفظ الفاتورة</button>`);addRow();tot()}
+async function saveDebt(){const cid=$('#dc').value,paid=num($('#dp').value),items=[...document.querySelectorAll('#its .r3')].map(r=>({n:r.querySelector('.n').value.trim(),q:num(r.querySelector('.q').value),p:num(r.querySelector('.p').value)})).filter(i=>i.n||i.p);
+if(!cid)return toast('اختر الزبون');if(!items.length||items.some(i=>!i.n||!Number.isInteger(i.q)||i.q<1||i.p<=0))return toast('أكمل بيانات المنتجات (الكمية رقم صحيح)');
+if(paid>sum(items,i=>i.q*i.p))return toast('الدفعة الأولى أكبر من المجموع');$('#ds').disabled=true;
+try{const r=await rpc('add_sale',{p_customer:cid,p_items:items,p_paid:paid,p_date:$('#dd').value,p_idem:K});if(!r)return closeM();
+await load();modal(`<h3>✅ تم حفظ الفاتورة #${r.no}</h3><button class="b wa" onclick="waPurch('${r.id}')">إرسال وصل الشراء واتساب</button>`)}catch(e){fail(e);$('#ds').disabled=false}}
+
+function pay(){return `<button class=b onclick=payForm()>+ تسجيل تسديد</button><div class=cd>${S.led.filter(l=>l.kind!=='sale').reverse().slice(0,60).map(row).join('')||'<small>لا توجد تسديدات</small>'}</div>`}
+const pb=()=>{const c=S.c.find(x=>x.id===$('#pc').value);$('#pbl').textContent=c?'المتبقي عليه: '+fmt(c.balance):''};
+function payForm(cid){K=crypto.randomUUID();modal(`<h3>تسجيل تسديد</h3><select id=pc onchange=pb()>${copts(cid,1)}</select><div class="big rd" id=pbl></div><input id=pa inputmode=numeric placeholder="المبلغ المستلم"><input id=pd type=date value="${today()}"><input id=pn placeholder="ملاحظة (اختياري)"><button class=b id=ps onclick=savePay()>حفظ التسديد</button>`);pb()}
+async function savePay(){const cid=$('#pc').value,amt=num($('#pa').value);if(!cid||amt<=0)return toast('اختر الزبون وأدخل المبلغ');$('#ps').disabled=true;
+try{const r=await rpc('add_payment',{p_customer:cid,p_amount:amt,p_date:$('#pd').value,p_note:$('#pn').value.trim(),p_idem:K});if(!r)return closeM();
+await load();modal(`<h3>✅ تم حفظ التسديد</h3><p>${fmt(amt)} — المتبقي ${fmt(r.balance)}</p><button class="b wa" onclick="waPay(${r.id})">إرسال وصل التسديد واتساب</button>`)}catch(e){fail(e);$('#ps').disabled=false}}
+async function revPay(id){const r=prompt('سبب عكس التسديد؟');if(r===null||!confirm('تأكيد عكس هذا التسديد؟ المبلغ يرجع دين على الزبون.'))return;try{await rpc('reverse_payment',{p_entry:id,p_reason:r,p_idem:crypto.randomUUID()});load()}catch(e){fail(e)}}
+
+function stmt(){const c=S.c.find(x=>x.id===S.sel),head=`<select onchange="S.sel=this.value;render()">${copts(S.sel)}</select>`;if(!c)return head;
+const L=S.led.filter(l=>l.customer_id===c.id).sort((a,b)=>a.entry_date<b.entry_date?-1:a.entry_date>b.entry_date?1:a.id-b.id),rev=new Set(S.led.filter(l=>l.reverses).map(l=>l.reverses)),
+inR=l=>(!S.from||l.entry_date>=S.from)&&(!S.to||l.entry_date<=S.to);let bal=S.from?sum(L.filter(l=>l.entry_date<S.from),l=>l.debit-l.credit):0;
+const rows=(S.from?`<tr><td></td><td>رصيد سابق</td><td></td><td></td><td>${n0(bal)}</td></tr>`:'')+L.filter(inR).map(l=>{bal+=l.debit-l.credit;return `<tr><td>${fd(l.entry_date)}</td><td>${esc(l.descr)}${l.kind==='payment'&&!rev.has(l.id)?` <a onclick="revPay(${l.id})">↩ عكس</a>`:''}</td><td>${l.debit?n0(l.debit):''}</td><td>${l.credit?n0(l.credit):''}</td><td>${n0(bal)}</td></tr>`}).join('');
+return head+`<div class=cd><h3>${esc(c.name)}</h3><small>${esc(loc(c.phone))}</small><div class="big ${c.balance>0?'rd':'gn'}">${fmt(c.balance)}</div>
+<div class=bt><button class="b wa" onclick=waStmt()>كشف الحساب</button><button class="b wa" onclick=waLastInv()>وصل شراء</button><button class="b wa" onclick=waLastPay()>وصل تسديد</button><button class="b wa" onclick=waRem()>تذكير بالدين</button></div>
+<div class=bt><button class=b onclick="payForm('${c.id}')">+ تسديد</button><button class=b onclick="debtForm('${c.id}')">+ دين</button><button class="b g" onclick="custForm('${c.id}')">تعديل</button><button class="b r" onclick="delCust('${c.id}')">حذف</button></div></div>
+<div class=cd><div class=bt><input type=date value="${S.from}" onchange="S.from=this.value;render()"><input type=date value="${S.to}" onchange="S.to=this.value;render()"></div><div class=tw><table><tr><th>التاريخ</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr>${rows}</table></div></div>`}
+
+function rep(){const f=S.rf||today().slice(0,8)+'01',t=S.rt||today(),g={};
+S.led.filter(l=>l.entry_date>=f&&l.entry_date<=t).forEach(l=>{const k=S.grp==='month'?l.entry_date.slice(0,7):l.entry_date,x=g[k]||(g[k]={s:0,c:0});if(l.kind==='sale')x.s+=Number(l.debit);x.c+=col(l)});
+const ks=Object.keys(g).sort().reverse(),d=S.c.filter(c=>c.balance>0).sort((a,b)=>b.balance-a.balance);
+return `<div class=cd><div class=bt><input type=date value="${f}" onchange="S.rf=this.value;render()"><input type=date value="${t}" onchange="S.rt=this.value;render()"><select onchange="S.grp=this.value;render()"><option value=day ${S.grp==='day'?'selected':''}>يومي</option><option value=month ${S.grp==='month'?'selected':''}>شهري</option></select></div>
+<div class=tw><table><tr><th>الفترة</th><th>المبيعات</th><th>التحصيل</th></tr>${ks.map(k=>`<tr><td>${S.grp==='month'?k:fd(k)}</td><td>${n0(g[k].s)}</td><td>${n0(g[k].c)}</td></tr>`).join('')}<tr><th>المجموع</th><th>${n0(sum(ks,k=>g[k].s))}</th><th>${n0(sum(ks,k=>g[k].c))}</th></tr></table></div></div>
+<div class=cd><h3>الديون المتبقية: ${fmt(sum(d,c=>c.balance))}</h3>${d.map(crow).join('')||'<small>لا توجد ديون</small>'}</div>`}
+
+function setv(){return `<div class=cd><h3>الحساب والاتصال</h3><small>${esc(S.email)}</small><small>عمليات بالانتظار: ${getQ().length}</small><div class=bt><button class=b onclick=test()>فحص الاتصال بقاعدة البيانات</button><button class="b g" onclick=csv()>تصدير CSV</button><button class="b g" onclick=bak()>نسخة احتياطية JSON</button><button class="b r" onclick=out()>تسجيل الخروج</button></div></div>`}
+async function test(){try{const{count,error}=await sb.from('customers').select('*',{count:'exact',head:true});if(error)throw error;const{data}=await sb.auth.getUser();toast(`✅ القاعدة السحابية شغالة — ${count} زبون — الحساب: ${data.user.email}`)}catch(e){fail(e)}}
+function dl(n,t,m){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;a.click()}
+const csv=()=>dl('ledger-'+today()+'.csv','\ufeff'+['التاريخ,الزبون,النوع,البيان,مدين,دائن'].concat(S.led.map(l=>[l.entry_date,nm(l.customer_id),l.kind,l.descr,l.debit,l.credit].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(','))).join('\n'),'text/csv'),
+bak=()=>dl('backup-'+today()+'.json',JSON.stringify({customers:S.c,invoices:S.inv,ledger:S.led}),'application/json'),
+out=async()=>{await sb.auth.signOut();location.reload()};
+
+// ---- تشغيل ----
+function start(){$('#app').innerHTML='<header><h1>دفتر الديون</h1><span id=sy></span></header><nav id=nv></nav><main id=m></main>';render();load();flush();sb.auth.getUser().then(r=>S.email=r.data.user?.email||'');
+if(started)return;started=1;
+sb.channel('live').on('postgres_changes',{event:'*',schema:'public'},()=>{clearTimeout(start.t);start.t=setTimeout(load,300)}).subscribe(s=>{if(s==='SUBSCRIBED')setSync('ok')});
+addEventListener('online',flush);addEventListener('offline',()=>setSync('off'));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){load();flush()}})}
+async function doLogin(){const{error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});error?toast('⚠️ '+(/confirm/i.test(error.message)?'الحساب غير مؤكد — فعّل Auto Confirm بـ Supabase':/invalid/i.test(error.message)?'الإيميل أو الباسورد غلط، أو الحساب ما انعمل':error.message)):start()}
+async function boot(){if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+if(!url||!key){$('#app').innerHTML=`<div class="cd lg"><h3>ربط قاعدة البيانات</h3><input id=su placeholder="Project URL"><input id=sk placeholder="Publishable key"><button class=b onclick="localStorage.sbu=$('#su').value.trim();localStorage.sbk=$('#sk').value.trim();location.reload()">حفظ</button></div>`;return}
+sb=supabase.createClient(url,key);const{data}=await sb.auth.getSession();
+if(data.session)start();else $('#app').innerHTML='<div class="cd lg"><h1>دفتر الديون</h1><input id=em type=email placeholder="البريد الإلكتروني"><input id=pw type=password placeholder="كلمة المرور"><button class=b onclick=doLogin()>دخول</button></div>'}
+boot().catch(e=>$('#app').innerHTML='<div class="cd lg"><h3>⚠️ خطأ بالتشغيل</h3><small>'+esc(e.message||e)+'</small><small>تأكد من الإنترنت، وافتح الموقع من الرابط مو من الملف مباشرة</small></div>');
+</script></body></html>
